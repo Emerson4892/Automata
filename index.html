@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Máquina de Turing - Comparar Cadenas Binarias (Animado)</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f4f4f4;
+        margin: 30px;
+        text-align: center;
+    }
+    h1 { color: #2b2b2b; }
+    input {
+        padding: 8px;
+        width: 250px;
+        margin: 10px;
+    }
+    button {
+        padding: 10px 20px;
+        background-color: #0078d4;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+    button:hover {
+        background-color: #005fa3;
+    }
+
+    /* --- Cinta --- */
+    .tape {
+        display: flex;
+        justify-content: center;
+        margin-top: 20px;
+        font-size: 20px;
+    }
+    .cell {
+        border: 1px solid #333;
+        width: 35px;
+        height: 35px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 2px;
+        background-color: white;
+    }
+    .active {
+        background-color: yellow;
+        font-weight: bold;
+    }
+
+    /* --- Estados visuales --- */
+    .state-diagram {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 20px;
+        gap: 40px;
+    }
+    .node {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 3px solid #333;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-weight: bold;
+        background-color: #fff;
+        transition: 0.3s;
+    }
+    .node.active {
+        background-color: #4CAF50;
+        color: white;
+        transform: scale(1.1);
+    }
+    .arrow {
+        font-size: 24px;
+    }
+
+    /* --- Información y pasos --- */
+    #state {
+        margin-top: 20px;
+        font-size: 18px;
+        color: #333;
+    }
+    #result {
+        margin-top: 25px;
+        font-size: 20px;
+        font-weight: bold;
+    }
+    #steps {
+        margin-top: 20px;
+        text-align: left;
+        display: inline-block;
+        font-family: monospace;
+        background-color: #fff;
+        padding: 10px;
+        border: 1px solid #ccc;
+        max-width: 600px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Máquina de Turing - Comparar Cadenas Binarias</h1>
+<p>Ingresa dos cadenas binarias separadas por un espacio (ej. "101 1011").</p>
+
+<input type="text" id="input" placeholder="Ej: 101 1011">
+<button onclick="startSimulation()">Simular</button>
+
+<!-- Diagrama de estados -->
+<div id="state-diagram" class="state-diagram"></div>
+
+<!-- Cinta -->
+<div id="tape" class="tape"></div>
+
+<!-- Estado, pasos y resultado -->
+<div id="state"></div>
+<div id="steps"></div>
+<div id="result"></div>
+
+<script>
+    async function startSimulation() {
+        const input = document.getElementById('input').value.trim();
+        const tapeDiv = document.getElementById('tape');
+        const stateDiv = document.getElementById('state');
+        const stepsDiv = document.getElementById('steps');
+        const resultDiv = document.getElementById('result');
+        const stateDiagram = document.getElementById('state-diagram');
+
+        tapeDiv.innerHTML = "";
+        stateDiv.textContent = "";
+        stepsDiv.innerHTML = "";
+        resultDiv.textContent = "";
+        stateDiagram.innerHTML = "";
+
+        // Crear nodos de estado visuales
+        stateDiagram.innerHTML = `
+            <div class="node" id="q0">q0</div>
+            <div class="arrow">→</div>
+            <div class="node" id="q1">q1</div>
+            <div class="arrow">→</div>
+            <div class="node" id="q2">q2</div>
+            <div class="arrow">→</div>
+            <div class="node" id="qf">qf</div>
+        `;
+
+        const parts = input.split(" ");
+        if (parts.length !== 2 || !/^[01]+$/.test(parts[0]) || !/^[01]+$/.test(parts[1])) {
+            resultDiv.textContent = "⚠️ Ingresa dos cadenas binarias válidas separadas por un espacio.";
+            return;
+        }
+        const str1 = parts[0];
+        const str2 = parts[1];
+
+        // Construir cinta inicial
+        let tape = (str1 + " " + str2).split("");
+        const cells = [];
+        tape.forEach((symbol, i) => {
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            cell.textContent = symbol;
+            tapeDiv.appendChild(cell);
+            cells.push(cell);
+        });
+
+        // Mostrar solo "ID" al inicio
+        let steps = ["ID"];
+        let stepCount = 1;
+
+        let state = "q0";
+        activateNode(state);
+        let position = 0;
+        let equal = true;
+
+        // q0: marcar primera cadena
+        for (let i = 0; i < str1.length; i++) {
+            steps.push(`${stepCount}, ${state}, ${tape.join("")}`);
+            await highlightAndModify(position, cells, stateDiv, state, tape, "X");
+            position++;
+            stepCount++;
+        }
+
+        // q1: marcar el espacio
+        state = "q1";
+        activateNode(state);
+        steps.push(`${stepCount}, ${state}, ${tape.join("")}`);
+        await highlightAndModify(position, cells, stateDiv, state, tape, "X");
+        position++;
+        stepCount++;
+
+        // q2: comparar bit a bit (hasta el final del más largo)
+        state = "q2";
+        activateNode(state);
+        const maxLen = Math.max(str1.length, str2.length);
+        for (let i = 0; i < maxLen; i++) {
+            const bit1 = str1[i] || "_"; // vacío si no existe
+            const bit2 = str2[i] || "_";
+            steps.push(`${stepCount}, ${state}, ${tape.join("")}`);
+            if (bit1 === bit2) {
+                await highlightAndModify(position, cells, stateDiv, state, tape, "X");
+            } else {
+                equal = false;
+                await highlightAndModify(position, cells, stateDiv, state, tape, tape[position]);
+            }
+            position++;
+            stepCount++;
+        }
+
+        // qf: estado final
+        state = equal ? "qf (Iguales)" : "qf (No Iguales)";
+        activateNode("qf");
+        tape.push("q", "f");
+        cells.push(createCell("q"), createCell("f"));
+        tapeDiv.appendChild(cells[cells.length - 2]);
+        tapeDiv.appendChild(cells[cells.length - 1]);
+        steps.push(`${stepCount}, ${state}, ${tape.join("")}`);
+        await highlight(position - 1, cells, stateDiv, state);
+
+        // Mostrar pasos y resultado
+        stepsDiv.innerHTML = steps.join("<br>");
+        resultDiv.textContent = equal
+            ? `Resultado: ${str1} ${str2} → Iguales (Cinta final: ${tape.join("")})`
+            : `Resultado: ${str1} ${str2} → No Iguales (Cinta final: ${tape.join("")})`;
+    }
+
+    async function highlightAndModify(pos, cells, stateDiv, state, tape, newSymbol) {
+        cells.forEach(c => c.classList.remove("active"));
+        if (cells[pos]) {
+            cells[pos].classList.add("active");
+            cells[pos].textContent = newSymbol;
+            tape[pos] = newSymbol;
+        }
+        stateDiv.textContent = `Estado actual: ${state}`;
+        await new Promise(resolve => setTimeout(resolve, 800));
+    }
+
+    async function highlight(pos, cells, stateDiv, state) {
+        cells.forEach(c => c.classList.remove("active"));
+        if (cells[pos]) cells[pos].classList.add("active");
+        stateDiv.textContent = `Estado actual: ${state}`;
+        await new Promise(resolve => setTimeout(resolve, 800));
+    }
+
+    function createCell(symbol) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.textContent = symbol;
+        return cell;
+    }
+
+    function activateNode(state) {
+        const nodes = document.querySelectorAll('.node');
+        nodes.forEach(n => n.classList.remove('active'));
+        const id = state.startsWith("qf") ? "qf" : state;
+        const currentNode = document.getElementById(id);
+        if (currentNode) currentNode.classList.add('active');
+    }
+</script>
+
+</body>
+</html>
